@@ -40,10 +40,10 @@ public final class SpCheat implements ClientModInitializer {
     }
 
     private void clientTick(Minecraft mc) {
-        if (mc.player == null || mc.level == null || !mc.hasSingleplayerServer() || mc.getSingleplayerServer().isPublished()) {
-            localId = null;
-            return;
-        }
+    if (mc.player == null || mc.level == null) {
+        return;
+    }
+
         localId = mc.player.getUUID();
 
         boolean guiDown = InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
