@@ -40,7 +40,7 @@ public final class SpCheat implements ClientModInitializer {
     }
 
     private void clientTick(Minecraft mc) {
-        if (mc.player == null || mc.level == null || !mc.hasSingleplayer() || mc.getSingleplayer().isPublished()) {
+        if (mc.player == null || mc.level == null || !mc.hasMultiplayerserver() || mc.getMultiplayerserver().isPublished()) {
             localId = null;
             return;
         }
