@@ -14,11 +14,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.lwjgl.glfw.GLFW;
 
+import java.net.InetSocketAddress;
 import java.util.UUID;
 
 public final class SpCheat implements ClientModInitializer {
     private static volatile UUID localId;
     private boolean guiWasDown;
+    private boolean clientFly;
     private boolean flyApplied; // server thread only
 
     @Override
@@ -40,12 +42,45 @@ public final class SpCheat implements ClientModInitializer {
     }
 
     private void clientTick(Minecraft mc) {
-    if (mc.player == null || mc.level == null) {
-        return;
-    }
-
+        if (mc.player == null || mc.level == null || !mc.hasSingleplayerServer() || mc.getSingleplayerServer().isPublished()) {
+            localId = null;
+            if (mc.player != null && mc.level != null && !mc.hasSingleplayerServer()) homeServerTick(mc);
+            return;
+        }
         localId = mc.player.getUUID();
 
+        handleKeys(mc);
+        if (Module.AUTO_TOOL.enabled) autoTool(mc);
+    }
+
+    // Anticheat testing: only for a server on this computer or the home network.
+    private void homeServerTick(Minecraft mc) {
+        var connection = mc.getConnection();
+        if (connection == null
+                || !(connection.getConnection().getRemoteAddress() instanceof InetSocketAddress address)
+                || address.getAddress() == null
+                || !(address.getAddress().isLoopbackAddress() || address.getAddress().isSiteLocalAddress())) return;
+
+        handleKeys(mc);
+        var player = mc.player;
+        var abilities = player.getAbilities();
+        if (Module.FLY.enabled) {
+            abilities.mayfly = true;
+            clientFly = true;
+        } else if (clientFly) {
+            if (!player.isCreative() && !player.isSpectator()) {
+                abilities.mayfly = false;
+                abilities.flying = false;
+            }
+            clientFly = false;
+        }
+        if (Module.SPEED.enabled && player.onGround() && mc.options.keyUp.isDown()) {
+            var v = player.getDeltaMovement();
+            player.setDeltaMovement(v.x * 1.4, v.y, v.z * 1.4);
+        }
+    }
+
+    private void handleKeys(Minecraft mc) {
         boolean guiDown = InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
         if (guiDown && !guiWasDown && mc.screen == null) mc.setScreen(new ClickGui());
         guiWasDown = guiDown;
@@ -58,8 +93,6 @@ public final class SpCheat implements ClientModInitializer {
             }
             m.wasDown = down;
         }
-
-        if (Module.AUTO_TOOL.enabled) autoTool(mc);
     }
 
     private void autoTool(Minecraft mc) {
